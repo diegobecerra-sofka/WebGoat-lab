@@ -14,7 +14,9 @@ import io.jsonwebtoken.Header;
 import io.jsonwebtoken.Jwt;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
+import java.security.SecureRandom;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
@@ -43,7 +45,8 @@ import org.springframework.web.bind.annotation.RestController;
 public class JWTRefreshEndpoint implements AssignmentEndpoint {
 
   public static final String PASSWORD = "bm5nhSkxCXZkKRy4";
-  private static final String JWT_PASSWORD = "bm5n3SkxCX4kKRy4";
+  // Signing secret is no longer in source: random 512-bit key generated at each startup.
+  private static final String JWT_PASSWORD = generateSigningSecret();
   private static final List<String> validRefreshTokens = new ArrayList<>();
 
   @PostMapping(
@@ -62,6 +65,12 @@ public class JWTRefreshEndpoint implements AssignmentEndpoint {
       return ok(createNewTokens(user));
     }
     return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+  }
+
+  private static String generateSigningSecret() {
+    byte[] key = new byte[64];
+    new SecureRandom().nextBytes(key);
+    return Base64.getEncoder().encodeToString(key);
   }
 
   private Map<String, Object> createNewTokens(String user) {
