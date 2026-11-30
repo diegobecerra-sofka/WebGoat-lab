@@ -47,6 +47,7 @@ public class JWTRefreshEndpoint implements AssignmentEndpoint {
   public static final String PASSWORD = "bm5nhSkxCXZkKRy4";
   // Signing secret is no longer in source: random 512-bit key generated at each startup.
   private static final String JWT_PASSWORD = generateSigningSecret();
+  private static final int MAX_CREDENTIAL_LENGTH = 128;
   private static final List<String> validRefreshTokens = new ArrayList<>();
 
   @PostMapping(
@@ -58,8 +59,13 @@ public class JWTRefreshEndpoint implements AssignmentEndpoint {
     if (json == null) {
       return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
     }
-    String user = (String) json.get("user");
-    String password = (String) json.get("password");
+    // Input validation: both fields must be strings of sane length (otherwise 400, not a 500).
+    if (!(json.get("user") instanceof String user)
+        || !(json.get("password") instanceof String password)
+        || user.length() > MAX_CREDENTIAL_LENGTH
+        || password.length() > MAX_CREDENTIAL_LENGTH) {
+      return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
+    }
 
     if ("Jerry".equalsIgnoreCase(user) && PASSWORD.equals(password)) {
       return ok(createNewTokens(user));
