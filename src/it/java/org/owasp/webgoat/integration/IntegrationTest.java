@@ -9,7 +9,10 @@ import static io.restassured.RestAssured.given;
 import io.restassured.RestAssured;
 import io.restassured.filter.log.LogDetail;
 import io.restassured.http.ContentType;
+import io.restassured.response.Response;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import lombok.Getter;
 import org.hamcrest.CoreMatchers;
 import org.hamcrest.MatcherAssert;
@@ -19,6 +22,9 @@ import org.owasp.webgoat.ServerUrlConfig;
 import org.springframework.http.HttpStatus;
 
 public abstract class IntegrationTest {
+
+  private static final Pattern CSRF_INPUT =
+      Pattern.compile("name=\"_csrf\"[^>]*?value=\"([^\"]+)\"");
 
   protected final ServerUrlConfig webGoatUrlConfig = ServerUrlConfig.webGoat();
   protected final ServerUrlConfig webWolfUrlConfig = ServerUrlConfig.webWolf();
@@ -34,12 +40,7 @@ public abstract class IntegrationTest {
 
   protected void login(String user) {
     String location =
-        given()
-            .when()
-            .relaxedHTTPSValidation()
-            .formParam("username", user)
-            .formParam("password", "password")
-            .post(webGoatUrlConfig.url("login"))
+        postWebGoatLogin(user)
             .then()
             .log()
             .ifValidationFails(LogDetail.ALL) // Log the response details if validation fails
@@ -64,12 +65,7 @@ public abstract class IntegrationTest {
               .cookie("JSESSIONID");
     } else {
       webGoatCookie =
-          given()
-              .when()
-              .relaxedHTTPSValidation()
-              .formParam("username", user)
-              .formParam("password", "password")
-              .post(webGoatUrlConfig.url("login"))
+          postWebGoatLogin(user)
               .then()
               .cookie("JSESSIONID")
               .statusCode(302)
@@ -89,6 +85,20 @@ public abstract class IntegrationTest {
             .cookie("WEBWOLFSESSION")
             .extract()
             .cookie("WEBWOLFSESSION");
+  }
+
+  private Response postWebGoatLogin(String user) {
+    Response form = given().relaxedHTTPSValidation().get(webGoatUrlConfig.url("login"));
+    Matcher token = CSRF_INPUT.matcher(form.asString());
+    String csrf = token.find() ? token.group(1) : "";
+    return given()
+        .when()
+        .relaxedHTTPSValidation()
+        .cookies(form.cookies())
+        .formParam("username", user)
+        .formParam("password", "password")
+        .formParam("_csrf", csrf)
+        .post(webGoatUrlConfig.url("login"));
   }
 
   @AfterEach

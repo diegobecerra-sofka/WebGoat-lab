@@ -19,6 +19,7 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.password.NoOpPasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 
 /** Security configuration for WebGoat. */
 @Configuration
@@ -67,9 +68,23 @@ public class WebSecurityConfig {
               oidc.defaultSuccessUrl("/login-oauth.mvc");
               oidc.loginPage("/login");
             })
-        .logout(logout -> logout.deleteCookies("JSESSIONID").invalidateHttpSession(true))
-        .csrf(csrf -> csrf.disable())
-        .headers(headers -> headers.disable())
+        .logout(
+            logout ->
+                logout
+                    .deleteCookies("JSESSIONID")
+                    .invalidateHttpSession(true)
+                    .logoutRequestMatcher(PathPatternRequestMatcher.withDefaults().matcher("/logout")))
+        
+        .csrf(
+            csrf ->
+                csrf.requireCsrfProtectionMatcher(
+                    PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/login")))
+        .headers(
+            headers ->
+                headers
+                    .defaultsDisabled()
+                    .frameOptions(frame -> frame.sameOrigin())
+                    .contentSecurityPolicy(csp -> csp.policyDirectives("frame-ancestors 'self'")))
         .exceptionHandling(
             handling ->
                 handling.authenticationEntryPoint(new AjaxAuthenticationEntryPoint("/login")))
